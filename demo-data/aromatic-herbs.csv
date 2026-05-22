@@ -1,0 +1,5 @@
+commonName,scientificName,variety,description,temperatureMin,temperatureMax,humidityMin,humidityMax,lightMin,lightMax
+Basil,Ocimum basilicum,Genovese,Classic culinary basil,20,28,50,70,12000,24000
+Mint,Mentha spicata,Spearmint,Fresh aromatic mint,18,26,55,75,9000,18000
+Rosemary,Salvia rosmarinus,Common rosemary,Woody Mediterranean herb,16,27,40,60,14000,26000
+Thyme,Thymus vulgaris,Common thyme,Drought-tolerant aromatic herb,15,26,35,55,13000,25000

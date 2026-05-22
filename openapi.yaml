@@ -1,0 +1,452 @@
+openapi: 3.0.3
+info:
+  title: GREENHERB API
+  version: 1.0.0
+  description: API for greenhouse aromatic herb cultivation management.
+servers:
+  - url: http://localhost:3000/api
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      security: []
+      summary: Health check
+      responses:
+        "200":
+          description: API is available
+  /auth/login:
+    post:
+      security: []
+      summary: Authenticate user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        "200":
+          description: JWT token and user profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token: { type: string }
+                  user: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/me:
+    get:
+      summary: Current authenticated user
+      responses:
+        "200":
+          description: Current user
+  /users:
+    get:
+      summary: List users
+      description: Administrator only.
+      responses:
+        "200":
+          description: Users
+    post:
+      summary: Create user
+      description: Administrator only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserCreate" }
+      responses:
+        "201": { description: User created }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /users/{id}:
+    put:
+      summary: Update user
+      description: Administrator only.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserCreate" }
+      responses:
+        "200": { description: User updated }
+  /herbs:
+    get:
+      summary: List aromatic herbs
+      responses:
+        "200": { description: Herbs }
+    post:
+      summary: Create aromatic herb
+      description: Manager or Administrator only.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AromaticHerb" }
+      responses:
+        "201": { description: Herb created }
+  /herbs/{id}:
+    put:
+      summary: Update aromatic herb
+      description: Manager or Administrator only.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AromaticHerb" }
+      responses:
+        "200": { description: Herb updated }
+  /herbs/import:
+    post:
+      summary: Import aromatic herbs from CSV or Excel
+      description: Manager or Administrator only.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201": { description: Herbs imported }
+  /plans:
+    get:
+      summary: List cultivation plans
+      responses:
+        "200": { description: Plans }
+    post:
+      summary: Create cultivation plan
+      description: Supports regular, emergency, and one-time plans. Manager or Administrator only.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CultivationPlan" }
+      responses:
+        "201": { description: Plan created }
+        "400": { description: Business rule validation failed }
+  /plans/{id}:
+    put:
+      summary: Update cultivation plan
+      description: Manager or Administrator only.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CultivationPlan" }
+      responses:
+        "200": { description: Plan updated }
+  /batches:
+    get:
+      summary: List cultivation batches
+      responses:
+        "200": { description: Batches }
+    post:
+      summary: Create cultivation batch
+      description: Manager or Administrator only.
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CultivationBatch" }
+      responses:
+        "201": { description: Batch created }
+  /batches/{id}:
+    put:
+      summary: Update cultivation batch
+      description: Manager or Administrator only.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CultivationBatch" }
+      responses:
+        "200": { description: Batch updated }
+  /batches/{id}/losses:
+    post:
+      summary: Register batch loss
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity, reason]
+              properties:
+                quantity: { type: number }
+                reason: { type: string }
+      responses:
+        "201": { description: Loss registered }
+  /batches/{id}/split:
+    post:
+      summary: Split cultivation batch
+      description: Manager or Administrator only.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, plannedQuantity]
+              properties:
+                code: { type: string }
+                plannedQuantity: { type: number }
+                actualStartDate: { type: string, format: date }
+                notes: { type: string }
+      responses:
+        "201": { description: Child batch created }
+  /tasks:
+    get:
+      summary: List tasks
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, completed]
+      responses:
+        "200": { description: Tasks }
+    post:
+      summary: Create operational task
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Task" }
+      responses:
+        "201": { description: Task created }
+  /tasks/{id}/complete:
+    patch:
+      summary: Mark task as completed
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Completed task }
+  /measurements:
+    get:
+      summary: List environmental measurements
+      parameters:
+        - name: batch
+          in: query
+          schema: { type: string }
+      responses:
+        "200": { description: Measurements }
+    post:
+      summary: Register measurement and generate alerts
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EnvironmentalMeasurement" }
+      responses:
+        "201": { description: Measurement and generated alerts }
+  /alerts:
+    get:
+      summary: List alerts
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [Open, Resolved, Ignored]
+      responses:
+        "200": { description: Alerts }
+  /alerts/{id}/resolve:
+    patch:
+      summary: Resolve alert
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      responses:
+        "200": { description: Alert resolved }
+  /alerts/{id}/ignore:
+    patch:
+      summary: Ignore alert with mandatory justification
+      description: Manager or Administrator only.
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [justification]
+              properties:
+                justification: { type: string }
+      responses:
+        "200": { description: Alert ignored }
+        "400": { description: Missing justification }
+  /reports/summary:
+    get:
+      summary: Report summary
+      responses:
+        "200": { description: Report summary }
+  /reports/export:
+    get:
+      summary: Export CSV or Excel report
+      parameters:
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [csv, xlsx]
+      responses:
+        "200": { description: Report file }
+  /audit-logs:
+    get:
+      summary: List audit logs
+      description: Manager or Administrator only.
+      responses:
+        "200": { description: Audit logs }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    Unauthorized:
+      description: Missing or invalid JWT
+    Forbidden:
+      description: User role is not allowed
+  schemas:
+    User:
+      type: object
+      properties:
+        _id: { type: string }
+        name: { type: string }
+        email: { type: string, format: email }
+        role:
+          type: string
+          enum: [Technician, Manager, Administrator]
+        active: { type: boolean }
+    UserCreate:
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          required: [name, email, password, role]
+          properties:
+            password: { type: string, format: password }
+    Range:
+      type: object
+      properties:
+        min: { type: number }
+        max: { type: number }
+    AromaticHerb:
+      type: object
+      required: [commonName]
+      properties:
+        commonName: { type: string }
+        scientificName: { type: string }
+        variety: { type: string }
+        description: { type: string }
+        idealTemperature: { $ref: "#/components/schemas/Range" }
+        idealHumidity: { $ref: "#/components/schemas/Range" }
+        idealLight: { $ref: "#/components/schemas/Range" }
+    CultivationPlan:
+      type: object
+      required: [name, herb, type]
+      properties:
+        name: { type: string }
+        herb: { type: string }
+        type:
+          type: string
+          enum: [regular, emergency, one-time]
+        automationMode:
+          type: string
+          enum: [Manual, Automatic]
+        ranges:
+          type: object
+          properties:
+            temperature: { $ref: "#/components/schemas/Range" }
+            humidity: { $ref: "#/components/schemas/Range" }
+            lightIntensity: { $ref: "#/components/schemas/Range" }
+        wateringPlan: { type: string }
+        fertilizationSchedule: { type: string }
+        estimatedCycleDays: { type: number }
+        emergency:
+          type: object
+          properties:
+            minimumIntervalHours: { type: number }
+            interventionType: { type: string }
+            dosageOrIntensity: { type: string }
+        oneTime:
+          type: object
+          properties:
+            authorizationNote: { type: string }
+    CultivationBatch:
+      type: object
+      required: [code, herb, actualStartDate, plannedQuantity]
+      properties:
+        code: { type: string }
+        herb: { type: string }
+        plans:
+          type: array
+          items: { type: string }
+        status:
+          type: string
+          enum: [active, completed, compromised]
+        actualStartDate: { type: string, format: date }
+        actualEndDate: { type: string, format: date }
+        plannedQuantity: { type: number }
+        harvestedQuantity: { type: number }
+    Task:
+      type: object
+      required: [batch, type]
+      properties:
+        batch: { type: string }
+        plan: { type: string }
+        type:
+          type: string
+          enum: [watering, fertilization, harvesting, monitoring]
+        status:
+          type: string
+          enum: [pending, completed]
+        dueAt: { type: string, format: date-time }
+        notes: { type: string }
+    EnvironmentalMeasurement:
+      type: object
+      required: [batch, sensorId]
+      properties:
+        batch: { type: string }
+        temperature: { type: number, nullable: true }
+        humidity: { type: number, nullable: true }
+        lightIntensity: { type: number, nullable: true }
+        sensorId: { type: string }
+        measuredAt: { type: string, format: date-time }
+    Alert:
+      type: object
+      properties:
+        severity:
+          type: string
+          enum: [Informational, Warning, Critical]
+        status:
+          type: string
+          enum: [Open, Resolved, Ignored]
+        reason: { type: string }
+        suggestedAction: { type: string }
+        automationMode:
+          type: string
+          enum: [Manual, Automatic]
+        executedAction: { type: string }
+    AuditLog:
+      type: object
+      properties:
+        user: { type: string }
+        action: { type: string }
+        entityType: { type: string }
+        entityId: { type: string }
+        createdAt: { type: string, format: date-time }
