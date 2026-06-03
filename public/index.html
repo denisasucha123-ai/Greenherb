@@ -213,6 +213,26 @@
             </div>
             <div class="panel">
               <h2>Pending tasks</h2>
+              <div class="filter-bar">
+                <label>Search<input id="taskSearch" placeholder="Search task, batch, plan, notes" /></label>
+                <label
+                  >Status<select id="taskStatusFilter">
+                    <option value="all">all</option>
+                    <option value="pending">pending</option>
+                    <option value="completed">completed</option>
+                  </select></label
+                >
+                <label
+                  >Type<select id="taskTypeFilter">
+                    <option value="all">all</option>
+                    <option value="watering">watering</option>
+                    <option value="fertilization">fertilization</option>
+                    <option value="harvesting">harvesting</option>
+                    <option value="monitoring">monitoring</option>
+                  </select></label
+                >
+                <label>Batch<select id="taskBatchFilter"></select></label>
+              </div>
               <div id="pendingTaskList" class="list"></div>
             </div>
             <div class="panel">
@@ -248,6 +268,35 @@
           </section>
 
           <section id="alerts" class="view">
+            <div class="panel">
+              <h2>Filter alerts</h2>
+              <div class="filter-bar">
+                <label>Search<input id="alertSearch" placeholder="Search reason, action, batch" /></label>
+                <label
+                  >Status<select id="alertStatusFilter">
+                    <option value="all">all</option>
+                    <option value="Open">Open</option>
+                    <option value="Resolved">Resolved</option>
+                    <option value="Ignored">Ignored</option>
+                  </select></label
+                >
+                <label
+                  >Severity<select id="alertSeverityFilter">
+                    <option value="all">all</option>
+                    <option value="Informational">Informational</option>
+                    <option value="Warning">Warning</option>
+                    <option value="Critical">Critical</option>
+                  </select></label
+                >
+                <label
+                  >Mode<select id="alertModeFilter">
+                    <option value="all">all</option>
+                    <option value="Manual">Manual</option>
+                    <option value="Automatic">Automatic</option>
+                  </select></label
+                >
+              </div>
+            </div>
             <div id="alertList" class="cards"></div>
           </section>
 

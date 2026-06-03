@@ -89,6 +89,12 @@ function fillSelects() {
   $$('select[name="batch"]').forEach((select) => {
     select.innerHTML = state.batches.map((batch) => `<option value="${batch._id}">${batch.code}</option>`).join('');
   });
+  const taskBatchFilter = $('#taskBatchFilter');
+  if (taskBatchFilter) {
+    const selected = taskBatchFilter.value || 'all';
+    taskBatchFilter.innerHTML = `<option value="all">all</option>${state.batches.map((batch) => `<option value="${batch._id}">${batch.code}</option>`).join('')}`;
+    taskBatchFilter.value = state.batches.some((batch) => batch._id === selected) ? selected : 'all';
+  }
 }
 
 function card(title, body, meta = []) {
@@ -258,11 +264,31 @@ function renderHerbs() {
 }
 
 function renderTasks() {
-  const pendingRows = state.tasks.filter((task) => task.status === 'pending').map(taskRow).join('');
-  const completedRows = state.tasks.filter((task) => task.status === 'completed').map(taskRow).join('');
-  $('#taskList').innerHTML = pendingRows || '<p class="muted">No pending tasks.</p>';
-  $('#pendingTaskList').innerHTML = pendingRows || '<p class="muted">No pending tasks.</p>';
-  $('#completedTaskList').innerHTML = completedRows || '<p class="muted">No completed tasks.</p>';
+  const filteredTasks = filteredTaskList();
+  const pendingRows = filteredTasks.filter((task) => task.status === 'pending').map(taskRow).join('');
+  const completedRows = filteredTasks.filter((task) => task.status === 'completed').map(taskRow).join('');
+  const selectedStatus = $('#taskStatusFilter')?.value || 'all';
+  $('#taskList').innerHTML = state.tasks.filter((task) => task.status === 'pending').map(taskRow).join('') || '<p class="muted">No pending tasks.</p>';
+  $('#pendingTaskList').innerHTML =
+    selectedStatus === 'completed' ? '<p class="muted">Status filter is set to completed.</p>' : pendingRows || '<p class="muted">No matching pending tasks.</p>';
+  $('#completedTaskList').innerHTML =
+    selectedStatus === 'pending' ? '<p class="muted">Status filter is set to pending.</p>' : completedRows || '<p class="muted">No matching completed tasks.</p>';
+}
+
+function filteredTaskList() {
+  const search = ($('#taskSearch')?.value || '').trim().toLowerCase();
+  const status = $('#taskStatusFilter')?.value || 'all';
+  const type = $('#taskTypeFilter')?.value || 'all';
+  const batch = $('#taskBatchFilter')?.value || 'all';
+  return state.tasks.filter((task) => {
+    const haystack = [task.type, task.status, task.batch?.code, task.plan?.name, task.notes, task.dueAt].filter(Boolean).join(' ').toLowerCase();
+    return (
+      (!search || haystack.includes(search)) &&
+      (status === 'all' || task.status === status) &&
+      (type === 'all' || task.type === type) &&
+      (batch === 'all' || entityId(task.batch) === batch)
+    );
+  });
 }
 
 function taskRow(task) {
@@ -288,7 +314,9 @@ function renderMeasurements() {
 }
 
 function renderAlerts() {
-  $('#alertList').innerHTML = state.alerts
+  const alerts = filteredAlertList();
+  $('#alertList').innerHTML = alerts.length
+    ? alerts
     .map((alert) => {
       const className = alert.severity === 'Critical' ? 'critical' : alert.severity === 'Warning' ? 'warning' : '';
       const ignoreButton = roleAllows('Manager', 'Administrator') && alert.status === 'Open' ? `<button data-ignore="${alert._id}">Ignore</button>` : '';
@@ -299,7 +327,35 @@ function renderAlerts() {
         [{ text: alert.severity, className }, { text: alert.status }, { text: alert.automationMode }]
       );
     })
-    .join('');
+    .join('')
+    : '<p class="muted">No matching alerts.</p>';
+}
+
+function filteredAlertList() {
+  const search = ($('#alertSearch')?.value || '').trim().toLowerCase();
+  const status = $('#alertStatusFilter')?.value || 'all';
+  const severity = $('#alertSeverityFilter')?.value || 'all';
+  const mode = $('#alertModeFilter')?.value || 'all';
+  return state.alerts.filter((alert) => {
+    const haystack = [
+      alert.reason,
+      alert.suggestedAction,
+      alert.executedAction,
+      alert.status,
+      alert.severity,
+      alert.automationMode,
+      alert.batch?.code
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    return (
+      (!search || haystack.includes(search)) &&
+      (status === 'all' || alert.status === status) &&
+      (severity === 'all' || alert.severity === severity) &&
+      (mode === 'all' || alert.automationMode === mode)
+    );
+  });
 }
 
 async function renderHistory() {
@@ -431,6 +487,30 @@ function planEditPayload(existingPlan, values) {
   return payload;
 }
 
+function applyAutomaticPlanDefaults(form, force = false) {
+  const values = formValues(form);
+  const selectedHerb = state.herbs.find((herb) => herb._id === values.herb);
+  const defaults = {
+    name: selectedHerb ? `${selectedHerb.commonName} Automatic Cycle` : 'Automatic Cultivation Cycle',
+    tempMin: selectedHerb?.idealTemperature?.min ?? 20,
+    tempMax: selectedHerb?.idealTemperature?.max ?? 28,
+    humidityMin: selectedHerb?.idealHumidity?.min ?? 50,
+    humidityMax: selectedHerb?.idealHumidity?.max ?? 70,
+    lightMin: selectedHerb?.idealLight?.min ?? 12000,
+    lightMax: selectedHerb?.idealLight?.max ?? 24000,
+    wateringPlan: 'Automatic irrigation when humidity is below minimum range',
+    fertilizationSchedule: 'Suggest fertilization every 14 days based on task history',
+    estimatedCycleDays: 45,
+    minimumIntervalHours: 12,
+    interventionType: 'automatic climate correction',
+    dosageOrIntensity: 'medium intensity'
+  };
+  Object.entries(defaults).forEach(([name, value]) => {
+    const field = form.elements[name];
+    if (field && (force || !String(field.value || '').trim())) field.value = value;
+  });
+}
+
 function attachEvents() {
   $$('.nav').forEach((button) => button.addEventListener('click', () => showView(button.dataset.view)));
   $('#loginForm').addEventListener('submit', async (event) => {
@@ -450,6 +530,23 @@ function attachEvents() {
     const count = await API.syncPending();
     await loadAll();
     toast(`Synchronized ${count} pending operation(s)`);
+  });
+  ['taskSearch', 'taskStatusFilter', 'taskTypeFilter', 'taskBatchFilter'].forEach((id) => {
+    const element = $(`#${id}`);
+    if (element) element.addEventListener('input', renderTasks);
+    if (element) element.addEventListener('change', renderTasks);
+  });
+  ['alertSearch', 'alertStatusFilter', 'alertSeverityFilter', 'alertModeFilter'].forEach((id) => {
+    const element = $(`#${id}`);
+    if (element) element.addEventListener('input', renderAlerts);
+    if (element) element.addEventListener('change', renderAlerts);
+  });
+  $('#planForm select[name="automationMode"]').addEventListener('change', (event) => {
+    if (event.target.value === 'Automatic') applyAutomaticPlanDefaults($('#planForm'), true);
+  });
+  $('#planForm select[name="herb"]').addEventListener('change', () => {
+    const planForm = $('#planForm');
+    if (planForm.elements.automationMode.value === 'Automatic') applyAutomaticPlanDefaults(planForm);
   });
   $('#planForm').addEventListener('submit', async (event) => submitForm(event, 'plans', planPayload(formValues(event.target))));
   $('#batchForm').addEventListener('submit', async (event) => {

@@ -142,6 +142,13 @@ h2 {
   gap: 10px;
   align-items: center;
 }
+.filter-bar {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) repeat(3, minmax(130px, 1fr));
+  gap: 12px;
+  align-items: end;
+  margin-bottom: 14px;
+}
 .panel,
 .stats article,
 .card {
@@ -313,6 +320,7 @@ select {
   .grid.three,
   .stats,
   .cards,
+  .filter-bar,
   .compact-form {
     grid-template-columns: 1fr;
   }

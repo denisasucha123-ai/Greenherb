@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'greenherb-static-v4';
-const API_CACHE = 'greenherb-api-v4';
+const STATIC_CACHE = 'greenherb-static-v5';
+const API_CACHE = 'greenherb-api-v5';
 const STATIC_ASSETS = ['/', '/index.html', '/css/styles.css', '/js/storage.js', '/js/api.js', '/js/app.js'];
 
 self.addEventListener('install', (event) => {
